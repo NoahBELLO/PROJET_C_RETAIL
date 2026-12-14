@@ -21,8 +21,9 @@ porte le même numéro d'étape que le document de TP. Le support de cours (slid
 ```
 
 Démarrage :
-```bash
-python3.11 -m venv .venv && source .venv/bin/activate     # Windows : py -3.11 -m venv .venv ; .venv\Scripts\Activate.ps1
+
+```cmd
+py -3.13 -m venv .venv && .venv\Scripts\activate.bat      # PowerShell : py -3.13 -m venv .venv; .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 jupyter lab                                               # lancer depuis CE dossier
 ```
