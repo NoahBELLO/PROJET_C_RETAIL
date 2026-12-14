@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.pytest_cache/
+data/
+
+# Fichiers volumineux régénérables (cahiers J1)
+transactions_clean.csv
