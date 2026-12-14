@@ -27,3 +27,9 @@ py -3.13 -m venv .venv && .venv\Scripts\activate.bat      # PowerShell : py -3.1
 python -m pip install -r requirements.txt
 jupyter lab                                               # lancer depuis CE dossier
 ```
+
+## Livrable du Jour 1
+
+- Cahier exécuté : `notebooks/tp/TP_J1_C.ipynb`
+- Tableau qualité : `outputs/J1/tableau_qualite.csv`
+- Transactions nettoyées : `outputs/J1/transactions_clean.csv` — fichier de 50 Mo **non versionné** (trop volumineux) : il est recréé en exécutant le cahier J1 (étape 1.4.e), à partir de `data/processed/projet_C/online_retail.csv` (UCI Online Retail, https://archive.ics.uci.edu/dataset/352/online+retail).

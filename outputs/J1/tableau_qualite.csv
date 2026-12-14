@@ -1,0 +1,7 @@
+contrôle,résultat,décision,justification
+CustomerID manquant,"135080 lignes (24,9 %)",enlevé pour le RFM mais gardé pour le CA,ce sont des vraies ventes mais on ne sait pas quel client a acheté
+Doublons exacts,5268 lignes,supprimés,une ligne en double compterait deux fois la même vente
+Annulations (C) et ajustements (A),9288 + 3 lignes,supprimés,ce ne sont pas des ventes
+Quantity <= 0,10624 lignes,supprimé,on ne peut pas vendre 0 article ou un nombre négatif
+UnitPrice <= 0,2517 lignes,supprimé,un prix nul ou négatif n'est pas une vraie vente
+Codes qui ne sont pas des produits,"2995 lignes (POST, DOT, M, ...)",supprimés,"ce sont des frais de port, des commissions ou des remises"
