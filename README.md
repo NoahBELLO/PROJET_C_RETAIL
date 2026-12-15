@@ -33,3 +33,9 @@ jupyter lab                                               # lancer depuis CE dos
 - Cahier exécuté : `notebooks/tp/TP_J1_C.ipynb`
 - Tableau qualité : `outputs/J1/tableau_qualite.csv`
 - Transactions nettoyées : `outputs/J1/transactions_clean.csv` — fichier de 50 Mo **non versionné** (trop volumineux) : il est recréé en exécutant le cahier J1 (étape 1.4.e), à partir de `data/processed/projet_C/online_retail.csv` (UCI Online Retail, https://archive.ics.uci.edu/dataset/352/online+retail).
+
+## Livrable du Jour 2
+
+- Cahier exécuté : `notebooks/tp/TP_J2_C.ipynb`
+- Tableau comparatif des modèles : `outputs/J2/tableau_comparatif.csv`
+- Segments clients (RFM + K-Means, k = 4) : `outputs/J2/segments.csv`
