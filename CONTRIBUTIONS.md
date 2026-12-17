@@ -25,8 +25,8 @@ Groupe : Noah, Lorenzo
 | Noah | 3.1.a à 3.6.b et questions de recul en parallèle (mêmes résultats, réalisés indépendamment) — travail dans `contributions/Noah/J3/` |
 | Noah, Lorenzo | synthèse dans le cahier à rendre : base de Lorenzo, ajouts de Noah (biais et CA moyen par jour de semaine en 3.3.d, biais moyen sur le graphique des résidus en 3.3.c, histogramme bootstrap en 3.3.e, diagnostic de l'expérience 1 complété en 3.5.c, tableau ML / DL en 3.6.b), chiffres mis à jour après Restart & Run All |
 
-## Jour 4
+## Jour 4 — Industrialiser : API, WebApp, tests et MLOps
 
 | Personne | Étapes réalisées |
 |---|---|
-| | |
+| Lorenzo | 4.1.a à 4.1.f (`app/train_model.py` : données, découpage du J3, pipeline complet, métriques = J3, `model.joblib` + fiche `model.json`), 4.2.a à 4.2.c (contrat Pydantic, `POST /predict`, avertissements et règle du samedi), 4.3.a et 4.3.b (codes 503 / 500, recette de l'API), 4.4.a à 4.4.d (interface Streamlit), 4.5.a à 4.5.f (10 tests, dont le bonus interface), 4.6.a (README), 4.6.b et 4.6.c (note méthodologique avec la réflexion MLOps), bonus C4.1 (`GET /model-info`) — notes dans `contributions/Lorenzo/J4/` |
