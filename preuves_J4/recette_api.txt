@@ -1,0 +1,41 @@
+Recette de l'API (étape 4.3.b) — réponses réelles de http://127.0.0.1:8000 (2026-12-17)
+Commande type : curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -d @exemple.json
+
+### GET /health
+{"status":"ok","model_loaded":true,"model_version":"1.0.0"}
+-> HTTP 200
+
+### 1. Requête valide (exemple.json) -> 200 attendu
+{"target_date":"2011-12-12","predicted_revenue":46947.26,"model_mae_on_test":13478.4305,"model_version":"1.0.0","warnings":[]}
+-> HTTP 200
+
+### 2. Hors bornes : 27 valeurs -> 422 too_short
+{"detail":[{"type":"too_short","loc":["body","last_28_days_revenue"],"msg":"List should have at least 28 items after validation, not 27","input":[42000,0,35000,51000,47000,39000,60000,42000,0,35000,51000,47000,39000,60000,42000,0,35000,51000,47000,39000,60000,42000,0,35000,51000,47000,39000],"ctx":{"field_type":"List","min_length":28,"actual_length":27}}]}
+-> HTTP 422
+
+### 2 bis. Montant négatif -> 422 value_error
+{"detail":[{"type":"value_error","loc":["body","last_28_days_revenue"],"msg":"Value error, un chiffre d'affaires ne peut pas être négatif (positions [27])","input":[42000,0,35000,51000,47000,39000,60000,42000,0,35000,51000,47000,39000,60000,42000,0,35000,51000,47000,39000,60000,42000,0,35000,51000,47000,39000,-5],"ctx":{"error":{}}}]}
+-> HTTP 422
+
+### 3. Champ manquant -> 422 missing
+{"detail":[{"type":"missing","loc":["body","last_28_days_revenue"],"msg":"Field required","input":{"target_date":"2011-12-12"}}]}
+-> HTTP 422
+
+### 4. Champ en trop -> 422 extra_forbidden
+{"detail":[{"type":"extra_forbidden","loc":["body","revenue"],"msg":"Extra inputs are not permitted","input":50000}]}
+-> HTTP 422
+
+### 5. Samedi 2011-12-10 -> 400 (règle métier)
+{"detail":"Le samedi n'est pas prévisible : aucune vente n'a été observée ce jour-là (boutique fermée)."}
+-> HTTP 400
+
+### 6. Date lointaine 2012-06-04 -> 200 + avertissement de dérive
+{"target_date":"2012-06-04","predicted_revenue":46947.26,"model_mae_on_test":13478.4305,"model_version":"1.0.0","warnings":["Date à 179 jours de la fin de l'entraînement (2011-12-08) : risque de dérive, la prévision est moins fiable."]}
+-> HTTP 200
+
+### 7. Historique entièrement à 0 -> 200, prévision >= 0 + avertissement
+{"target_date":"2011-12-12","predicted_revenue":6592.41,"model_mae_on_test":13478.4305,"model_version":"1.0.0","warnings":["Plus de 8 jours à 0 sur les 28 derniers : historique inhabituel (fermeture prolongée ?)."]}
+-> HTTP 200
+
+### GET /model-info (bonus C4.1) — extrait
+{"model_name":"ridge_ca_journalier","model_version":"1.0.0","created_at_utc":"2026-12-17T11:17:02+00:00","description":"Prévision du chiffre d'affaires d'un jour (£) à partir des 28 jours calendaires précédents","algorithm":"Pipeline(StandardScaler, Ridge(alpha=34.7))","hyperparameters":{"alpha":34.7},"python_version":"3.12.3","sklearn_version":"1.9.1","random_state":42,"training_data":"data/ ...

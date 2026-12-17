@@ -1,0 +1,29 @@
+$ cd app && pytest -v   (puis pytest -q, dernière ligne)
+============================= test session starts =============================
+platform win32 -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- .venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: app
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, platformdirs-4.14.10
+collecting ... collected 15 items
+tests/test_api.py::test_health PASSED                                    [  6%]
+tests/test_api.py::test_prediction_valide PASSED                         [ 13%]
+tests/test_api.py::test_hors_bornes[27_valeurs] PASSED                   [ 20%]
+tests/test_api.py::test_hors_bornes[29_valeurs] PASSED                   [ 26%]
+tests/test_api.py::test_hors_bornes[montant_negatif] PASSED              [ 33%]
+tests/test_api.py::test_champ_manquant[target_date] PASSED               [ 40%]
+tests/test_api.py::test_champ_manquant[last_28_days_revenue] PASSED      [ 46%]
+tests/test_api.py::test_champ_en_trop PASSED                             [ 53%]
+tests/test_api.py::test_samedi_refuse PASSED                             [ 60%]
+tests/test_api.py::test_prevision_jamais_negative PASSED                 [ 66%]
+tests/test_api.py::test_avertissement_derive PASSED                      [ 73%]
+tests/test_api.py::test_503_sans_modele PASSED                           [ 80%]
+tests/test_api.py::test_500_generique PASSED                             [ 86%]
+tests/test_api.py::test_model_info PASSED                                [ 93%]
+tests/test_webapp.py::test_webapp_api_arretee PASSED                     [100%]
+============================== warnings summary ===============================
+..\.venv\Lib\site-packages\fastapi\testclient.py:1
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 15 passed, 1 warning in 16.27s ========================
+15 passed, 1 warning in 15.82s

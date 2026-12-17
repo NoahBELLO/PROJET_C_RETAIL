@@ -1,0 +1,56 @@
+{
+  "model_name": "ridge_ca_journalier",
+  "model_version": "1.0.0",
+  "created_at_utc": "2026-12-17T11:27:28+00:00",
+  "description": "Prévision du chiffre d'affaires d'un jour (£) à partir des 28 jours calendaires précédents",
+  "algorithm": "Pipeline(StandardScaler, Ridge(alpha=34.7))",
+  "hyperparameters": {
+    "alpha": 34.7
+  },
+  "python_version": "3.12.3",
+  "sklearn_version": "1.9.1",
+  "random_state": 42,
+  "training_data": "data/processed/projet_C/daily_sales.csv",
+  "training_data_sha256": "65bdccd85e001d9b8e4379a424e012acff70adc8af552aec26e911278233b533",
+  "features": [
+    "lag_7",
+    "lag_14",
+    "roll_mean_7",
+    "roll_mean_28",
+    "roll_std_7",
+    "dow_1",
+    "dow_2",
+    "dow_3",
+    "dow_4",
+    "dow_5",
+    "dow_6"
+  ],
+  "input": {
+    "target_date": "date du jour à prévoir (AAAA-MM-JJ)",
+    "last_28_days_revenue": "28 montants >= 0 en £, de J-28 à J-1 (0 pour un jour fermé)"
+  },
+  "target": "revenue (CA journalier, £)",
+  "test_period": {
+    "start": "2011-09-30",
+    "end": "2011-12-08",
+    "n_days": 60
+  },
+  "test_metrics": {
+    "MAE": 13478.4305,
+    "RMSE": 18406.731,
+    "R2": 0.0029,
+    "biais_moyen": -10583.6138,
+    "MAE_naif_J7": 13891.5773
+  },
+  "training_period_start": "2011-01-04",
+  "training_period_end": "2011-12-08",
+  "n_training_days": 284,
+  "limits": [
+    "Entraîné sur un seul détaillant en ligne britannique, déc. 2010 - déc. 2011 (UCI Online Retail).",
+    "Aucune donnée de stock, de prix, de promotion ni de calendrier des fêtes.",
+    "Samedi : aucune vente observée, la prévision est refusée (400).",
+    "Erreur moyenne de test d'environ 13 500 £ : à peine meilleure que le naïf J-7 sur la période de Noël.",
+    "Biais négatif en fin d'année (sous-estimation du pic de novembre).",
+    "Au-delà de 90 jours après la fin de l'entraînement : risque de dérive."
+  ]
+}
