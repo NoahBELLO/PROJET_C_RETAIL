@@ -39,3 +39,9 @@ jupyter lab                                               # lancer depuis CE dos
 - Cahier exécuté : `notebooks/tp/TP_J2_C.ipynb`
 - Tableau comparatif des modèles : `outputs/J2/tableau_comparatif.csv`
 - Segments clients (RFM + K-Means, k = 4) : `outputs/J2/segments.csv`
+
+## Livrable du Jour 3
+
+- Cahier exécuté : `notebooks/tp/TP_J3_C.ipynb`
+- Modèle optimisé (Ridge, α ≈ 34,7, repris au Jour 4) : `models/modele_optimise.joblib`
+- Comparaison ML / DL : `outputs/J3/comparaison_ml_dl.csv`
