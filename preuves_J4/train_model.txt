@@ -1,0 +1,13 @@
+$ python train_model.py
+284 jours ouverts utilisables, du 2011-01-04 au 2011-12-08
+développement : 224 jours | test : 60 jours (2011-09-30 -> 2011-12-08)
+Métriques de test (identiques au J3, étape 3.3.b) :
+  MAE              13,478.4305
+  RMSE             18,406.7310
+  R2                    0.0029
+  bias_mean       -10,583.6138
+  MAE_naive_J7     13,891.5773
+Modèle : models\model.joblib | fiche : models\model.json
+
+$ python -c "import joblib; m = joblib.load('models/model.joblib'); print(type(m))"
+<class 'sklearn.pipeline.Pipeline'>

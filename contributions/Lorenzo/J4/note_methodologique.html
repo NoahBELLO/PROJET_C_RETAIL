@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Note méthodologique — Projet C : Retail et prévision des ventes</title>
+<style>
+  @page { size: A4; margin: 17mm 18mm 18mm 18mm; }
+  body { font-family: "Segoe UI", Calibri, Arial, sans-serif; font-size: 10.2pt; line-height: 1.42; color: #1d1d1f; }
+  h1 { font-size: 19pt; margin: 0 0 2mm 0; color: #14365d; }
+  .sous-titre { color: #555; margin: 0 0 5mm 0; font-size: 10.5pt; }
+  h2 { font-size: 13pt; color: #14365d; border-bottom: 1.5px solid #14365d; padding-bottom: 1mm; margin: 6mm 0 2.5mm 0; break-after: avoid; }
+  h3 { font-size: 10.8pt; margin: 3.5mm 0 1.5mm 0; color: #2a2a2a; break-after: avoid; }
+  p { margin: 0 0 2mm 0; text-align: justify; }
+  ul, ol { margin: 0 0 2mm 0; padding-left: 5.5mm; }
+  li { margin-bottom: 0.8mm; }
+  table { border-collapse: collapse; width: 100%; margin: 1.5mm 0 3mm 0; font-size: 9.2pt; break-inside: avoid; }
+  th, td { border: 1px solid #c9ced6; padding: 1.1mm 1.8mm; text-align: left; vertical-align: top; }
+  th { background: #eef2f7; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  tr.retenu td { background: #f3f8ee; font-weight: 600; }
+  .encadre { border-left: 3px solid #14365d; background: #f5f7fa; padding: 2mm 3mm; margin: 2mm 0 3mm 0; break-inside: avoid; }
+  figure { margin: 2mm 0 3mm 0; text-align: center; break-inside: avoid; }
+  figure img { width: 92%; }
+  figcaption { font-size: 8.8pt; color: #555; margin-top: 1mm; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #f1f1f1; padding: 0 1mm; }
+  .meta { font-size: 9pt; color: #444; }
+  .saut { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>Note méthodologique — Projet C</h1>
+<p class="sous-titre">Retail et prévision des ventes · Module IA – Machine Learning · Groupe : Noah, Lorenzo · décembre 2026</p>
+
+<div class="encadre">
+<b>En bref.</b> Nous prévoyons le chiffre d'affaires (CA) d'un jour ouvert d'un site e-commerce britannique à partir des 28 jours précédents.
+Le modèle retenu est une <b>régression Ridge (α ≈ 34,7)</b> dans un pipeline avec standardisation. En validation croisée temporelle, son erreur moyenne (MAE) est de <b>8 563 £</b>.
+Sur le test (période de Noël, utilisé une seule fois), elle est de <b>13 478 £</b> par jour, avec une <b>sous-prévision moyenne de 10 584 £</b> : c'est à peine mieux que la référence naïve (13 892 £).
+Le modèle est servi par une API FastAPI testée (10 tests verts) et une interface Streamlit. La principale limite est l'historique d'un an seulement, sans aucune saison de Noël dans l'entraînement.
+</div>
+
+<h2>1. Contexte et problématique</h2>
+<ul>
+  <li><b>Besoin et décideur.</b> Le responsable des opérations (entrepôt, préparation, livraisons) doit dimensionner le personnel et les moyens des prochains jours. Un second besoin, marketing, est de segmenter les clients pour adapter les actions commerciales.</li>
+  <li><b>Question de ML.</b> « Quel sera le CA d'un jour donné, connaissant les ventes des jours précédents ? » C'est un apprentissage <b>supervisé</b> de <b>régression</b>. La segmentation est un problème <b>non supervisé</b> (clustering).</li>
+  <li><b>Cible.</b> <code>revenue</code> de <code>daily_sales.csv</code> : CA journalier en £ (somme de Quantity × UnitPrice des ventes réelles). Elle vaut 0 les jours sans vente (69 jours sur 374, dont tous les samedis). Un jour normal fait 30 000 à 40 000 £.</li>
+  <li><b>Coût des erreurs.</b> Une sur-prévision fait payer du personnel inutile. Une <b>sous-prévision</b> crée du retard et des clients mécontents. Nous la considérons comme la plus coûteuse (hypothèse : les coûts ne sont pas dans les données). D'où la <b>MAE en £</b> comme métrique principale, et le <b>biais moyen</b> (prévision − réel) suivi de près.</li>
+</ul>
+
+<h2>2. Données</h2>
+<ul>
+  <li><b>Source.</b> UCI Online Retail (Chen, 2015), <code>https://archive.ics.uci.edu/dataset/352/online+retail</code>, licence CC BY 4.0. Il s'agit des transactions d'un site e-commerce britannique de cadeaux, souvent vendus à des grossistes, du 01/12/2010 au 09/12/2011.</li>
+  <li><b>Granularité.</b> Une ligne correspond à <b>un produit dans une facture</b> (541 909 lignes, 4 372 clients identifiés). Le Royaume-Uni représente 84,6 % du CA.</li>
+  <li><b>Fichiers dérivés fournis.</b> <code>daily_sales.csv</code> (374 jours calendaires : CA, quantités, nombre de factures et de clients, jour de semaine, indicateurs de jour sans vente et de jour partiel) et <code>weekly_sales.csv</code>.</li>
+</ul>
+<table>
+  <tr><th>Contrôle qualité (J1)</th><th class="n">Lignes</th><th>Décision</th></tr>
+  <tr><td>CustomerID manquant</td><td class="n">135 080 (24,9 %)</td><td>gardé pour le CA, retiré pour la segmentation</td></tr>
+  <tr><td>Doublons exacts</td><td class="n">5 268</td><td>supprimés (une vente comptée deux fois)</td></tr>
+  <tr><td>Annulations (C) et ajustements (A)</td><td class="n">9 288 + 3</td><td>supprimés (ce ne sont pas des ventes)</td></tr>
+  <tr><td>Quantity ≤ 0 / UnitPrice ≤ 0</td><td class="n">10 624 / 2 517</td><td>supprimés</td></tr>
+  <tr><td>Codes non-produits (POST, DOT, M…)</td><td class="n">2 995</td><td>supprimés (frais de port, remises, commissions)</td></tr>
+</table>
+<p><b>Préparation.</b> Il reste 522 540 lignes nettoyées. Le jeu de prévision ne garde que les jours ouverts et complets (hors samedis, fêtes de fin 2010 et 09/12/2011, jour partiel). Les variables sont construites <b>uniquement avec le passé</b> : <code>lag_7</code>, <code>lag_14</code>, moyennes mobiles 7 et 28 jours et écart-type 7 jours, toutes décalées d'un jour (<code>shift(1)</code>), plus le jour de la semaine en indicatrices. Le découpage est <b>chronologique</b> : train de 164 jours (04/01 → 20/07/2011), validation de 60 jours (→ 29/09/2011), test de 60 jours (30/09 → 08/12/2011). Au J1, une coupe au hasard donnait une MAE trompeuse de 7 454 £, à cause d'une fuite temporelle.</p>
+<p><b>Limites.</b> Un seul an de données, donc pas de comparaison d'une année sur l'autre. Pas d'informations sur les stocks, les promotions ou les jours fériés. Un quart des lignes est sans client identifié. Les gros pics viennent de commandes de grossistes imprévisibles. Les lignes au-dessus du seuil IQR (38,63 £) font 52 % du CA : ce sont de vraies ventes, nous les avons gardées.</p>
+
+<h2>3. Démarche</h2>
+<ul>
+  <li><b>Références naïves.</b> « Naïf J-7 » (le CA du même jour la semaine précédente) et moyenne mobile sur 28 jours. Tout modèle doit les battre.</li>
+  <li><b>Modèles comparés (J2).</b> Régression linéaire, Ridge (α = 10), KNN (k = 7, variables standardisées), arbre de régression, Random Forest et Gradient Boosting. Au J3 s'ajoutent un réseau de neurones (MLP Keras 11 → 32 → 16 → 1, 929 paramètres) et, en bonus, d'autres variantes.</li>
+  <li><b>Protocole.</b> Au J2 : même découpage, même pipeline, même fonction d'évaluation, et choix sur la validation (test fermé). Au J3 : <b>validation croisée temporelle</b> (<code>TimeSeriesSplit</code>, 5 plis de 30 jours) sur train + validation (224 jours). La standardisation est réapprise dans chaque pli, et α est choisi par <code>RandomizedSearchCV</code> (15 tirages entre 10⁻² et 10³). Le test n'est ouvert qu'une fois, avec le modèle déjà figé.</li>
+  <li><b>Métriques.</b> MAE (principale, en £), RMSE (pénalise les grosses erreurs), R² et biais moyen. Nous n'utilisons pas la MAPE, car certains jours ont un CA très faible.</li>
+  <li><b>Complexité.</b> Sur la courbe de l'arbre (profondeur de 1 à 12), la MAE d'entraînement passe de 6 762 £ à 37 £ alors que la validation reste entre 11 430 et 12 970 £. Au-delà d'une profondeur d'environ 5, c'est du surapprentissage pur : un arbre seul n'est pas adapté à 164 jours.</li>
+</ul>
+
+<h2>4. Résultats</h2>
+<h3>Validation (J2) et validation croisée (J3)</h3>
+<table>
+  <tr><th>Modèle</th><th class="n">MAE validation (J2)</th><th class="n">MAE train (J2)</th><th class="n">MAE CV moyenne ± écart-type (J3)</th></tr>
+  <tr><td>KNN (k = 7)</td><td class="n">10 858 £</td><td class="n">6 056 £</td><td class="n">—</td></tr>
+  <tr><td>Ridge (α = 10)</td><td class="n">10 901 £</td><td class="n">6 111 £</td><td class="n">8 623 ± 2 400 £</td></tr>
+  <tr><td>Régression linéaire</td><td class="n">11 142 £</td><td class="n">6 086 £</td><td class="n">8 732 ± 2 498 £</td></tr>
+  <tr><td>Gradient Boosting</td><td class="n">11 207 £</td><td class="n">2 200 £</td><td class="n">9 728 ± 1 389 £</td></tr>
+  <tr><td>Random Forest</td><td class="n">11 297 £</td><td class="n">3 789 £</td><td class="n">—</td></tr>
+  <tr><td>Naïf J-7</td><td class="n">12 592 £</td><td class="n">—</td><td class="n">11 264 ± 3 413 £</td></tr>
+  <tr class="retenu"><td>Ridge optimisée (α ≈ 34,7)</td><td class="n">10 724 £</td><td class="n">—</td><td class="n">8 563 £</td></tr>
+</table>
+<p>Les écarts entre modèles appris (100 à 1 100 £) sont <b>inférieurs à un écart-type des plis</b> (environ 2 400 £) : ils ne sont pas établis. Seul l'écart avec le naïf dépasse un écart-type. Les arbres surapprennent (MAE train 2 200 £ pour le Gradient Boosting) sans gagner en validation. Tous les modèles sous-estiment (biais de −4 650 à −5 300 £ en validation).</p>
+
+<h3>Test (une seule fois, J3)</h3>
+<table>
+  <tr><th>Modèle</th><th class="n">MAE</th><th class="n">RMSE</th><th class="n">R²</th><th class="n">Biais moyen</th></tr>
+  <tr class="retenu"><td>Ridge optimisée</td><td class="n">13 478 £</td><td class="n">18 407 £</td><td class="n">0,003</td><td class="n">−10 584 £</td></tr>
+  <tr><td>Naïf J-7</td><td class="n">13 892 £</td><td class="n">18 104 £</td><td class="n">0,035</td><td class="n">−2 424 £</td></tr>
+</table>
+<figure>
+  <img src="fig_test_residus.png" alt="Réel, prévision Ridge et naïf J-7 sur le test, puis résidus">
+  <figcaption>Figure 1 — Test : le modèle suit le rythme de la semaine mais reste presque toujours sous le réel (barres rouges) à l'approche de Noël.</figcaption>
+</figure>
+<ul>
+  <li><b>Incertitude.</b> L'intervalle bootstrap à 95 % de la MAE de test (1 000 tirages) va de <b>10 361 à 16 799 £</b>. Il contient la MAE du naïf : sur ces 60 jours, la Ridge ne bat pas significativement la référence.</li>
+  <li><b>Résidus par jour.</b> Les jours les plus mal prévus sont le lundi (MAE 23 032 £, biais −22 722 £) et le mercredi (17 014 £), qui sont aussi les plus gros jours. Le dimanche est le mieux prévu (8 104 £) et c'est le seul jour sur-estimé (+1 647 £). Il n'y a que 10 jours par modalité : ces écarts sont indicatifs.</li>
+  <li><b>Hors-échantillon (J3).</b> Le biais par pli est instable (−1 296 ; −6 043 ; +721 ; −1 818 ; −7 051 £), donc nous n'appliquons pas de correction de niveau constante. Les plus grosses erreurs sont des pics de grossistes (20/09/2011 : 103 351 £ réels contre 37 022 £ prévus).</li>
+  <li><b>Courbe d'apprentissage.</b> Elle est plate et l'écart entre entraînement et validation reste grand. Plus de jours du même type aideraient peu : il faudrait d'autres saisons et de meilleures variables.</li>
+</ul>
+
+<h3>ML / DL (même protocole : train → validation)</h3>
+<table>
+  <tr><th>Modèle</th><th class="n">MAE</th><th class="n">RMSE</th><th class="n">R²</th><th class="n">Biais</th><th class="n">Temps d'entraînement</th></tr>
+  <tr class="retenu"><td>Ridge optimisée</td><td class="n">10 724 £</td><td class="n">15 566 £</td><td class="n">0,15</td><td class="n">−4 826 £</td><td class="n">≈ 0,01 s</td></tr>
+  <tr><td>MLP 32-16 (Keras, EarlyStopping)</td><td class="n">10 965 £</td><td class="n">15 161 £</td><td class="n">0,19</td><td class="n">−2 226 £</td><td class="n">7 à 25 s</td></tr>
+  <tr><td>Gradient Boosting</td><td class="n">11 207 £</td><td class="n">16 040 £</td><td class="n">0,09</td><td class="n">−5 283 £</td><td class="n">≈ 0,1 s</td></tr>
+  <tr><td>Naïf J-7</td><td class="n">12 592 £</td><td class="n">18 115 £</td><td class="n">−0,15</td><td class="n">−1 296 £</td><td class="n">0 s</td></tr>
+</table>
+<p>Le diagnostic du réseau confirme sa fragilité. Un réseau surdimensionné (101 889 paramètres, sans régularisation) atteint son minimum de <code>val_loss</code> dès l'epoch 15, puis surapprend (MAE de validation finale ≈ 12 700 à 12 900 £). Un taux d'apprentissage de 10⁻⁴ est trop lent, et un taux de 10⁻¹ est instable (minimum 1,93 puis remontée à environ 3).</p>
+
+<h3>Segmentation clients (J2)</h3>
+<p>Nous avons calculé le RFM (récence, fréquence, montant) sur les 4 334 clients identifiés, appliqué log1p puis une standardisation, et utilisé K-Means. La silhouette est maximale pour k = 2 (0,434), mais nous retenons <b>k = 4</b> (0,337), qui donne des segments actionnables. <b>Champions</b> : 686 clients (15,8 %), <b>64 % du CA</b>. <b>Fidèles réguliers</b> : 1 182 clients, 24 % du CA. <b>Nouveaux / récents</b> : 820 clients, 5 %. <b>Perdus / occasionnels</b> : 1 646 clients (38 %), 6,5 % du CA. Un clustering hiérarchique (Ward) retrouve la séparation entre clients actifs et inactifs, mais pas les frontières intermédiaires. Les segments simplifient la réalité pour agir et ne prouvent aucune causalité.</p>
+
+<h2>5. Modèle retenu</h2>
+<p>Nous retenons la <b>Ridge optimisée (α ≈ 34,7)</b> sur les 11 variables, dans un pipeline <code>StandardScaler → Ridge</code>. Les critères sont les suivants :</p>
+<ul>
+  <li><b>Performance.</b> Meilleure MAE en validation croisée (8 563 £) et en validation (10 724 £). L'écart avec la régression linéaire, le KNN ou le MLP est dans le bruit, mais aucun ne fait mieux de façon établie.</li>
+  <li><b>Besoin métier.</b> Elle est linéaire, donc elle peut suivre une hausse de niveau, contrairement aux arbres et au KNN qui ne prédisent jamais au-delà des valeurs vues. C'est important avant Noël.</li>
+  <li><b>Interprétabilité.</b> Les coefficients se lisent : poids des CA passés, effet de chaque jour de la semaine.</li>
+  <li><b>Coût et robustesse.</b> Elle s'entraîne en quelques millisecondes et ne dépend pas du hasard. La pénalité limite l'effet des variables corrélées entre elles (lags et moyennes mobiles), et l'écart entre entraînement et validation reste modéré.</li>
+  <li><b>Seuil.</b> Il n'y en a pas, puisque c'est une régression. La seule règle de sortie est « une prévision n'est jamais négative » (bornée à 0 par l'API). Nous n'appliquons pas de correction du biais, car il est instable d'un pli à l'autre.</li>
+</ul>
+<p>Le naïf J-7 est gardé comme <b>référence de contrôle</b> : si la Ridge ne le bat plus en production, c'est un signal d'alerte.</p>
+
+<h2>6. Industrialisation</h2>
+<ul>
+  <li><b>Entraînement reproductible.</b> <code>app/train_model.py</code> reconstruit les données (28 jours précédents → variables via le module partagé <code>api/features.py</code>), refait le découpage du J3 et évalue une fois sur le test. Les métriques sont <b>identiques au J3</b> : MAE 13 478 £, RMSE 18 407 £, R² 0,003, biais −10 584 £. Le script réentraîne ensuite sur tout l'historique et sérialise le <b>pipeline complet</b> (<code>models/model.joblib</code>, rechargé sans erreur dans un autre processus). Il écrit aussi la fiche <code>models/model.json</code> : version, date, versions de Python et de scikit-learn, empreinte SHA-256 des données, variables, période et métriques de test, fin de la période d'entraînement, limites.</li>
+  <li><b>API FastAPI.</b> <code>POST /predict</code> prend la date et les 28 CA précédents. Le contrat Pydantic impose exactement 28 valeurs, positives ou nulles, et refuse tout champ inconnu (<code>extra="forbid"</code>). Codes renvoyés : 422 si le contrat n'est pas respecté, <b>400</b> pour un samedi (règle métier), 503 si le modèle est absent, et 500 générique pour une erreur interne (la trace reste dans les journaux). Un avertissement « risque de dérive » est ajouté si la date est à plus de 90 jours de la fin de l'entraînement. <code>/health</code> et <code>/model-info</code> complètent l'API.</li>
+  <li><b>Interface Streamlit.</b> Elle <b>appelle l'API</b> et ne charge jamais le modèle. On y saisit la date et un tableau des 28 jours ; le résultat s'affiche avec <code>st.metric</code> (CA prévu et erreur moyenne du modèle), accompagné des avertissements, de la version et d'un encadré permanent sur les limites. Si l'API est arrêtée, un message clair s'affiche, sans plantage.</li>
+  <li><b>Tests.</b> <code>pytest -q</code> donne <b>10 tests verts</b> : santé du service, prédiction valide, hors bornes (27 valeurs, 29 valeurs, montant négatif), champ manquant, champ en trop, samedi refusé, prévision jamais négative, et interface sans API (<code>AppTest</code>). La recette manuelle est dans <code>preuves_J4/</code>.</li>
+  <li><b>Reproductibilité.</b> Versions figées (<code>app/requirements.txt</code>), graine 42, empreinte des données dans la fiche. Les données ne sont pas versionnées ; le README indique d'où elles viennent.</li>
+</ul>
+
+<h2>7. Limites et MLOps</h2>
+<h3>Limites et biais</h3>
+<ul>
+  <li><b>Aucune saison de Noël à l'entraînement.</b> Les variables décalées font perdre décembre 2010. Le modèle sous-estime donc fortement les périodes de hausse (−10 584 £ par jour sur le test), ce qui est l'erreur la plus coûteuse pour l'entrepôt.</li>
+  <li>Les variables ne contiennent que les ventes passées et le jour de la semaine : pas de calendrier (mois, fêtes), pas de promotions, pas de stocks, pas de carnet de commandes des grossistes. Les pics ne sont pas prévisibles.</li>
+  <li>Le modèle prévoit uniquement le CA total d'un jour ouvert, hors samedi. Il ne prévoit ni par produit ni par pays, ne donne pas d'intervalle de prévision et n'explique pas pourquoi les ventes changent.</li>
+</ul>
+<h3>Réflexion MLOps</h3>
+<ul>
+  <li><b>Déploiement.</b> Une image Docker unique sert l'API et l'interface (<code>docker compose up --build</code>, fichiers dans <code>app/</code>). En pratique, nous recommandons de lancer cette image sur un service de conteneurs managé (cloud) plutôt que de faire tourner uvicorn à la main sur un serveur. Le besoin est faible : une prévision par jour, un modèle très léger.</li>
+  <li><b>Indicateurs à surveiller.</b> Côté service : disponibilité de <code>/health</code>, latence, taux de 4xx et 5xx. Côté modèle, dès que le CA réel est connu le lendemain : MAE et <b>biais</b> glissants sur 7 et 28 jours, comparés au naïf J-7. Côté données : distribution des entrées (CA moyen sur 28 jours, part de jours à 0), mesurée par un PSI par rapport à l'entraînement (moins de 0,1 : stable ; plus de 0,25 : dérive).</li>
+  <li><b>À versionner.</b> Le code (Git), le modèle et sa fiche (version, SHA-256 des données, métriques), les données d'entraînement ou au moins leur empreinte et leur date d'extraction, et le journal des prédictions.</li>
+  <li><b>Ré-entraînement.</b> Au minimum une fois par mois sur l'historique complet. Il faut le faire immédiatement si la MAE sur 28 jours dépasse celle du naïf, si le biais reste au-delà de −5 000 £ pendant deux semaines, ou si le PSI dépasse 0,25. On ne déploie le nouveau modèle que s'il bat l'ancien et le naïf en validation croisée temporelle.</li>
+  <li><b>Exemple de data drift.</b> À l'automne, le CA moyen sur 28 jours passe d'environ 25 000 £ à plus de 50 000 £ : les entrées sortent de la plage vue à l'entraînement. Autre exemple : l'ouverture des ventes le samedi ferait apparaître une modalité jamais vue.</li>
+  <li><b>Exemple de model drift.</b> Si une part croissante du CA venait de grossistes avec de très grosses commandes ponctuelles, le lien entre le CA passé et le CA du jour s'affaiblirait. Le modèle aurait alors une erreur croissante même avec des entrées « normales » ; c'est ce qu'on observe déjà en partie au pli 5 et sur le test.</li>
+  <li><b>Perspectives.</b> Ajouter des variables de calendrier (mois, semaines avant Noël, jours fériés), plusieurs années d'historique, une prévision par intervalle (quantiles), ainsi que le journal des prédictions et le calcul du PSI (bonus C4.2).</li>
+</ul>
+
+<h3>Questions de recul (Jour 4)</h3>
+<ol>
+  <li><b>Pourquoi sérialiser le pipeline complet ?</b> Pour que l'API applique exactement la même préparation (standardisation apprise à l'entraînement) aux données brutes. Avec le modèle seul, il faudrait recoder la préparation côté API, avec un risque d'écart silencieux. Les fonctions utilisées sont dans un module importable (<code>api/features.py</code>), car pickle n'enregistre que leur nom.</li>
+  <li><b>400 ou 422 ?</b> 422 : la requête ne respecte pas le contrat (types, 28 valeurs, champ manquant ou en trop), refusée automatiquement par Pydantic. 400 : la requête est valide mais refusée par une règle métier (un samedi).</li>
+  <li><b>Pourquoi l'interface n'utilise-t-elle pas <code>joblib.load</code> ?</b> Pour séparer le front et le back. Un seul endroit porte le modèle, la validation et les règles métier. On peut mettre le modèle à jour sans toucher à l'interface, et d'autres clients (scripts, autres applications) utilisent la même API.</li>
+  <li><b>Data drift et model drift ?</b> Voir ci-dessus : la hausse d'automne du CA moyen (data drift), et le poids croissant des grosses commandes de grossistes qui change le lien entre passé et futur (model drift).</li>
+  <li><b>Indicateurs en production ?</b> MAE et biais glissants comparés au naïf J-7, PSI des entrées, taux d'erreurs 4xx et 5xx, latence et disponibilité de l'API, nombre de prévisions avec avertissement de dérive.</li>
+</ol>
+
+</body>
+</html>
